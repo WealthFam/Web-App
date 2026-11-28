@@ -29,6 +29,8 @@ const emailConfigs = ref<any[]>([])
 const familyMembers = ref<any[]>([])
 const searchQuery = ref('')
 const loading = ref(false)
+const websiteUrl = (import.meta.env.VITE_WEBSITE_URL || 'https://wealthfam.in').replace(/\/$/, '')
+const appPasswordGuideUrl = `${websiteUrl}/app-password-guide`
 
 const memberOptions = computed(() => [
   { title: '👤 Unassigned (Self)', value: null },
@@ -701,6 +703,15 @@ onMounted(() => {
           </div>
           <p class="text-[11px] text-wf-text-muted mt-2">
             Tip: Generate an <strong>App Password</strong> in your email provider security settings instead of your login password.
+            <a
+              :href="appPasswordGuideUrl"
+              target="_blank"
+              rel="noopener noreferrer"
+              class="inline-flex items-center gap-0.5 ml-1 font-semibold text-wf-primary hover:underline"
+            >
+              Step-by-step guide
+              <ExternalLink class="w-3 h-3 inline" />
+            </a>
           </p>
         </div>
 
