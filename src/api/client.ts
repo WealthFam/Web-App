@@ -288,12 +288,12 @@ export const financeApi = {
     getDocumentBlob: (id: string, version?: number) => {
         let url = `/finance/vault/${id}/view`
         if (version) url += `?version=${version}`
-        return apiClient.get(url, { responseType: 'blob' })
+        return apiClient.get(url, { responseType: 'blob', skipNotification: true })
     },
     getDocumentThumbnailBlob: (id: string, version?: number) => {
         let url = `/finance/vault/${id}/thumbnail`
         if (version) url += `?version=${version}`
-        return apiClient.get(url, { responseType: 'blob' })
+        return apiClient.get(url, { responseType: 'blob', skipNotification: true })
     },
 
     // Ingestion

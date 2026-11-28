@@ -166,6 +166,9 @@ const newRuleValue = ref('')
 const savingNewRule = ref(false)
 
 const attachmentUrl = ref<string | null>(null)
+const loadingAttachment = ref(false)
+const attachmentError = ref<'not_found' | 'error' | null>(null)
+const attachmentLoadedVaultId = ref<string | null>(null)
 
 // P2-E: Per-user 100 MB storage quota & 40-day PDF retention helpers
 const storageUsage = ref<{
@@ -517,19 +520,22 @@ async function selectStatement(s: Statement) {
         store.totalTransactions = 0
         loadingTransactions.value = true
 
-        if (s.vault_id) {
-            loadAttachment(s.vault_id)
-        } else {
-            attachmentLoadSeq++
-            if (attachmentUrl.value) {
-                URL.revokeObjectURL(attachmentUrl.value)
-                attachmentUrl.value = null
-            }
+        attachmentLoadSeq++
+        loadingAttachment.value = false
+        attachmentError.value = null
+        attachmentLoadedVaultId.value = null
+        if (attachmentUrl.value) {
+            URL.revokeObjectURL(attachmentUrl.value)
+            attachmentUrl.value = null
         }
 
         // Reset tab if statement lacks appropriate media
-        if (activeTab.value === 'attachment' && !s.vault_id) activeTab.value = 'transactions'
+        if (activeTab.value === 'attachment' && !s.vault_id && !s.pdf_purged_at) activeTab.value = 'transactions'
         if (activeTab.value === 'email' && !s.email_body) activeTab.value = 'transactions'
+
+        if (activeTab.value === 'attachment' && s.vault_id) {
+            loadAttachment(s.vault_id)
+        }
 
         txnPage.value = 1
 
@@ -1024,8 +1030,18 @@ async function confirmReevaluate() {
     }
 }
 
+watch(activeTab, (tab) => {
+    const vid = selectedStatement.value?.vault_id
+    if (tab === 'attachment' && vid && attachmentLoadedVaultId.value !== vid && !loadingAttachment.value) {
+        loadAttachment(vid)
+    }
+})
+
 async function loadAttachment(vault_id: string) {
     const seq = ++attachmentLoadSeq
+    loadingAttachment.value = true
+    attachmentError.value = null
+    attachmentLoadedVaultId.value = vault_id
     if (attachmentUrl.value) {
         URL.revokeObjectURL(attachmentUrl.value)
         attachmentUrl.value = null
@@ -1035,9 +1051,17 @@ async function loadAttachment(vault_id: string) {
         if (seq !== attachmentLoadSeq) return
         const blob = new Blob([res.data], { type: 'application/pdf' })
         attachmentUrl.value = URL.createObjectURL(blob)
-    } catch (e) {
-        if (seq === attachmentLoadSeq) {
+    } catch (e: any) {
+        if (seq !== attachmentLoadSeq) return
+        if (e?.response?.status === 404) {
+            attachmentError.value = 'not_found'
+        } else {
+            attachmentError.value = 'error'
             notification.error('Failed to load attachment for preview')
+        }
+    } finally {
+        if (seq === attachmentLoadSeq) {
+            loadingAttachment.value = false
         }
     }
 }
@@ -2150,6 +2174,29 @@ function isCasWithdrawal(txn: StatementTransaction): boolean {
                                     <AlertCircle class="w-10 h-10 text-slate-300 dark:text-slate-600 mb-2" />
                                     <div class="text-sm font-bold text-wf-text-primary">No Attachment Found</div>
                                     <div class="text-xs text-wf-text-muted mt-0.5">This statement record does not have an associated source PDF file in the vault.</div>
+                                </div>
+                                <div v-else-if="attachmentError === 'not_found'" class="p-8 sm:p-10 text-center flex flex-col items-center justify-center flex-1">
+                                    <div class="max-w-md w-full p-6 rounded-wf-lg bg-wf-surface border border-wf-border text-left space-y-2.5 shadow-xs">
+                                        <div class="flex items-center gap-2 text-wf-text-primary font-bold text-sm">
+                                            <AlertCircle class="w-5 h-5 shrink-0 text-amber-500" />
+                                            <span>Source PDF File Unavailable</span>
+                                        </div>
+                                        <p class="text-xs text-wf-text-secondary leading-relaxed">
+                                            The linked PDF file could not be found in Vault storage (it may have been removed from Vault, purged, or excluded during a metadata-only backup restore).
+                                        </p>
+                                        <p class="text-xs text-wf-text-muted leading-relaxed">
+                                            All extracted statement records and ledger transactions remain intact.
+                                        </p>
+                                    </div>
+                                </div>
+                                <div v-else-if="attachmentError === 'error'" class="p-10 text-center flex flex-col items-center justify-center text-wf-text-muted flex-1 gap-2">
+                                    <AlertCircle class="w-10 h-10 text-rose-400 mb-1" />
+                                    <div class="text-sm font-bold text-wf-text-primary">Unable to Load PDF Preview</div>
+                                    <div class="text-xs text-wf-text-muted">Could not fetch the attachment from storage.</div>
+                                    <WfButton variant="outline" size="sm" @click="selectedStatement.vault_id && loadAttachment(selectedStatement.vault_id)">
+                                        <RefreshCw class="w-3.5 h-3.5 mr-1" />
+                                        <span>Retry</span>
+                                    </WfButton>
                                 </div>
                                 <iframe 
                                     v-else-if="attachmentUrl"
