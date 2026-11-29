@@ -284,8 +284,10 @@ async function saveChanges() {
     emit('refresh')
     loadPreview()
     fetchVersions()
-  } catch (e) {
-    notification.error('Update failed')
+  } catch (e: any) {
+    if (!e?.response?.data?.detail) {
+      notification.error('Update failed')
+    }
   } finally {
     submitting.value = false
   }

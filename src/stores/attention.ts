@@ -6,6 +6,7 @@ export interface AttentionCategoryStatements {
     pending_password: number
     failed: number
     unattended_parsed: number
+    expiring_pdfs?: number
     total: number
     route: string
 }
@@ -27,6 +28,7 @@ export interface AttentionCategories {
     loans?: AttentionCategorySimple
     recurring?: AttentionCategorySimple
     cas_freshness?: AttentionCategorySimple
+    storage?: AttentionCategorySimple
 }
 
 export interface AttentionItem {

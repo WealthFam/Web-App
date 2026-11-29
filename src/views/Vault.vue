@@ -29,7 +29,9 @@ import {
   FileArchive,
   Presentation,
   Music,
-  FileVideo
+  FileVideo,
+  HardDrive,
+  AlertTriangle
 } from 'lucide-vue-next'
 import { financeApi } from '@/api/client'
 import MainLayout from '@/layouts/MainLayout.vue'
@@ -96,6 +98,30 @@ const totalDocsCount = computed(() => items.value.filter(i => !i.is_folder).leng
 const totalFoldersCount = computed(() => items.value.filter(i => i.is_folder).length)
 const linkedDocsCount = computed(() => items.value.filter(i => !i.is_folder && (i.transaction_id || i.transaction)).length)
 const sharedDocsCount = computed(() => items.value.filter(i => !i.is_folder && i.is_shared).length)
+
+// Per-user Storage Quota (200 MB limit, 80% / 160 MB warning)
+const storageUsage = ref<{
+  used_bytes: number
+  quota_bytes: number
+  used_mb: number
+  quota_mb: number
+  percent_used: number
+  is_exceeded: boolean
+} | null>(null)
+
+async function fetchStorageUsage() {
+  try {
+    const res = await financeApi.getVaultStorageUsage()
+    storageUsage.value = res.data
+  } catch {
+    // Non-blocking storage meter
+  }
+}
+
+function handleVaultRefresh() {
+  fetchItems()
+  fetchStorageUsage()
+}
 
 // Fetching
 async function fetchItems() {
@@ -209,6 +235,7 @@ async function deleteSelected() {
     notification.success(`Successfully deleted ${count} item${count === 1 ? '' : 's'}`)
     selectedIds.value = new Set()
     fetchItems()
+    fetchStorageUsage()
   } catch (e) {
     try {
       const ids = Array.from(selectedIds.value)
@@ -216,6 +243,7 @@ async function deleteSelected() {
       notification.success(`Deleted ${count} item${count === 1 ? '' : 's'}`)
       selectedIds.value = new Set()
       fetchItems()
+      fetchStorageUsage()
     } catch {
       notification.error('Failed to delete selected items')
     }
@@ -223,7 +251,7 @@ async function deleteSelected() {
 }
 
 function canHaveThumbnail(item: any) {
-  if (item.is_folder || tableImgErrors.value.has(item.id)) return false
+  if (item.is_folder || item.file_missing || tableImgErrors.value.has(item.id)) return false
   if (item.thumbnail_path) return true
   const filename = (item.filename || '').toLowerCase()
   const mt = (item.mime_type || '').toLowerCase()
@@ -236,6 +264,10 @@ async function loadTableThumbnail(item: any) {
   if (!canHaveThumbnail(item) || tableThumbnails.value.has(item.id)) return
   try {
     const res = await financeApi.getDocumentThumbnailBlob(item.id)
+    if (res.status === 204 || !res.data || res.data.size === 0) {
+      tableImgErrors.value.add(item.id)
+      return
+    }
     const url = URL.createObjectURL(res.data)
     tableThumbnails.value.set(item.id, url)
   } catch {
@@ -243,12 +275,17 @@ async function loadTableThumbnail(item: any) {
   }
 }
 
-watch(items, (newItems) => {
+watch(items, () => {
   for (const url of tableThumbnails.value.values()) {
     URL.revokeObjectURL(url)
   }
   tableThumbnails.value.clear()
-  for (const item of newItems) {
+  tableImgErrors.value.clear()
+})
+
+watch([viewMode, paginatedItems], ([mode, visibleItems]) => {
+  if (mode !== 'list') return
+  for (const item of visibleItems) {
     if (canHaveThumbnail(item)) {
       loadTableThumbnail(item)
     }
@@ -319,8 +356,12 @@ async function handleUpload(file: File) {
     notification.success('File uploaded successfully')
     showUploadModal.value = false
     fetchItems()
-  } catch (e) {
-    notification.error('Upload failed')
+    fetchStorageUsage()
+  } catch (e: any) {
+    // Axios interceptor already displays backend detail (including HTTP 413 storage quota errors)
+    if (!e?.response?.data?.detail) {
+      notification.error('Upload failed')
+    }
   } finally {
     submitting.value = false
   }
@@ -376,6 +417,7 @@ async function deleteItem(item: any) {
     await financeApi.deleteDocument(item.id)
     notification.success('Deleted successfully')
     fetchItems()
+    fetchStorageUsage()
   } catch (e) {
     notification.error('Delete failed')
   }
@@ -459,6 +501,7 @@ watch([filterType, currentFolderId, pageSize], () => {
 
 onMounted(() => {
   fetchItems()
+  fetchStorageUsage()
 })
 </script>
 
@@ -509,16 +552,44 @@ onMounted(() => {
 
       <!-- 2. SUMMARY KPI STATS BANNER -->
       <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
-        <!-- Metric 1: Total Documents -->
+        <!-- Metric 1: Vault Storage Usage & Quota -->
         <WfCard variant="flat" padding="md" radius="lg" class="shadow-2xs">
-          <div class="flex items-center justify-between">
-            <div>
+          <div class="flex items-center justify-between gap-2">
+            <div class="min-w-0 flex-1">
               <p class="text-[11px] font-bold text-wf-text-muted uppercase tracking-wider">Vault Storage</p>
-              <p class="text-xl font-bold text-wf-text-primary mt-1">{{ totalDocsCount }} Files</p>
-              <p class="text-[11px] text-wf-text-secondary mt-0.5">{{ totalFoldersCount }} Folders organized</p>
+              <template v-if="storageUsage">
+                <p class="text-xl font-bold text-wf-text-primary mt-1">
+                  {{ storageUsage.used_mb }} / {{ storageUsage.quota_mb }} MB
+                  <span
+                    class="text-xs font-semibold ml-1"
+                    :class="storageUsage.is_exceeded ? 'text-rose-500' : storageUsage.percent_used >= 80 ? 'text-amber-500' : 'text-wf-text-muted'"
+                  >
+                    ({{ storageUsage.percent_used }}%)
+                  </span>
+                </p>
+                <div class="w-full h-1.5 bg-wf-surface-variant rounded-full overflow-hidden mt-1.5">
+                  <div
+                    class="h-full rounded-full transition-all duration-300"
+                    :class="storageUsage.is_exceeded ? 'bg-rose-500' : storageUsage.percent_used >= 80 ? 'bg-amber-500' : 'bg-indigo-500'"
+                    :style="{ width: `${Math.min(100, storageUsage.percent_used)}%` }"
+                  />
+                </div>
+                <p class="text-[11px] text-wf-text-secondary mt-1">{{ totalDocsCount }} Files · {{ totalFoldersCount }} Folders</p>
+              </template>
+              <template v-else>
+                <p class="text-xl font-bold text-wf-text-primary mt-1">{{ totalDocsCount }} Files</p>
+                <p class="text-[11px] text-wf-text-secondary mt-0.5">{{ totalFoldersCount }} Folders organized</p>
+              </template>
             </div>
-            <div class="w-10 h-10 rounded-wf-md bg-indigo-500/10 border border-indigo-500/20 flex items-center justify-center text-indigo-500">
-              <Folder class="w-5 h-5" />
+            <div
+              class="w-10 h-10 rounded-wf-md border flex items-center justify-center shrink-0"
+              :class="storageUsage?.is_exceeded
+                ? 'bg-rose-500/10 border-rose-500/20 text-rose-500'
+                : (storageUsage && storageUsage.percent_used >= 80)
+                  ? 'bg-amber-500/10 border-amber-500/20 text-amber-500'
+                  : 'bg-indigo-500/10 border-indigo-500/20 text-indigo-500'"
+            >
+              <HardDrive class="w-5 h-5" />
             </div>
           </div>
         </WfCard>
@@ -550,6 +621,29 @@ onMounted(() => {
             </div>
           </div>
         </WfCard>
+      </div>
+
+      <!-- STORAGE QUOTA WARNING / EXCEEDED BANNER -->
+      <div
+        v-if="storageUsage && (storageUsage.is_exceeded || storageUsage.percent_used >= 80)"
+        class="flex items-start gap-3 p-3.5 rounded-wf-lg border text-xs"
+        :class="storageUsage.is_exceeded
+          ? 'bg-rose-50 dark:bg-rose-950/40 border-rose-200 dark:border-rose-800/60 text-rose-800 dark:text-rose-200'
+          : 'bg-amber-50 dark:bg-amber-950/40 border-amber-200 dark:border-amber-800/60 text-amber-800 dark:text-amber-200'"
+      >
+        <AlertTriangle class="w-4 h-4 shrink-0 mt-0.5" />
+        <div class="flex-1 min-w-0">
+          <p class="font-bold">
+            {{ storageUsage.is_exceeded
+              ? `Storage limit reached (${storageUsage.used_mb} / ${storageUsage.quota_mb} MB)`
+              : `Approaching your ${storageUsage.quota_mb} MB storage limit (${storageUsage.used_mb} MB · ${storageUsage.percent_used}% used)` }}
+          </p>
+          <p class="mt-0.5 opacity-90">
+            {{ storageUsage.is_exceeded
+              ? 'New uploads are paused until space is freed. Delete unused Vault files or old statements to resume.'
+              : 'Delete unused Vault files or review old statement PDFs to keep room for upcoming uploads.' }}
+          </p>
+        </div>
       </div>
 
       <!-- 3. SINGLE UNIFIED TOOLBAR -->
@@ -837,8 +931,15 @@ onMounted(() => {
                     <p class="font-bold text-wf-text-primary truncate max-w-xs md:max-w-md" :title="item.filename">
                       {{ item.filename }}
                     </p>
-                    <p class="text-[10px] text-wf-text-muted truncate">
-                      {{ item.is_folder ? 'Folder' : (item.mime_type || 'Document') }}
+                    <p class="text-[10px] text-wf-text-muted truncate flex items-center gap-1.5">
+                      <span>{{ item.is_folder ? 'Folder' : (item.mime_type || 'Document') }}</span>
+                      <span
+                        v-if="!item.is_folder && item.file_missing"
+                        class="px-1.5 py-0.2 rounded-wf-xs bg-amber-500/10 text-amber-600 dark:text-amber-400 border border-amber-500/20 font-semibold"
+                        title="Metadata exists in DB, but the physical file is not on disk"
+                      >
+                        Not on disk
+                      </span>
                     </p>
                   </div>
                 </div>
@@ -975,7 +1076,7 @@ onMounted(() => {
       :item="selectedDoc"
       :initial-edit-mode="isPreviewEdit"
       @close="showPreviewModal = false; selectedDoc = null"
-      @refresh="fetchItems"
+      @refresh="handleVaultRefresh"
     />
   </MainLayout>
 </template>

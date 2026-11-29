@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { ref, onMounted, watch } from 'vue'
+import { useRoute } from 'vue-router'
 import { FileText, Inbox, Sparkles, ShieldAlert, Tag } from 'lucide-vue-next'
 import WfCard from '@/components/ui/WfCard.vue'
 import { useCategoriesStore } from '@/stores/finance/categories'
@@ -13,10 +14,24 @@ import RuleFormModal from './components/RuleFormModal.vue'
 import RuleHygienePanel from './components/RuleHygienePanel.vue'
 import MerchantAliasesPanel from './components/MerchantAliasesPanel.vue'
 
+const route = useRoute()
 const rulesStore = useRulesStore()
 const categoriesStore = useCategoriesStore()
 
-const activeTab = ref<'rules' | 'triage' | 'suggestions' | 'hygiene' | 'aliases'>('rules')
+type RuleSubTab = 'rules' | 'triage' | 'suggestions' | 'hygiene' | 'aliases'
+const VALID_SUB_TABS: RuleSubTab[] = ['rules', 'triage', 'suggestions', 'hygiene', 'aliases']
+const activeTab = ref<RuleSubTab>('rules')
+
+watch(
+    () => route.query.tab,
+    (tab) => {
+        const t = String(tab || '').toLowerCase() as RuleSubTab
+        if (VALID_SUB_TABS.includes(t)) {
+            activeTab.value = t
+        }
+    },
+    { immediate: true }
+)
 const showRuleModal = ref(false)
 const isEditingRule = ref(false)
 const editingRule = ref<Rule | null>(null)

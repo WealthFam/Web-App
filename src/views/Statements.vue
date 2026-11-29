@@ -170,7 +170,7 @@ const loadingAttachment = ref(false)
 const attachmentError = ref<'not_found' | 'error' | null>(null)
 const attachmentLoadedVaultId = ref<string | null>(null)
 
-// P2-E: Per-user 100 MB storage quota & 40-day PDF retention helpers
+// P2-E: Per-user 200 MB storage quota & 40-day PDF retention helpers
 const storageUsage = ref<{
     used_bytes: number
     quota_bytes: number
@@ -639,6 +639,7 @@ async function handleUpload() {
         uploadPassword.value = ''
         uploadAccount.value = null
         uploadUser.value = null
+        fetchStorageUsage()
     } catch (e: any) {
         notification.error(e.message || 'Upload failed')
     }
@@ -842,6 +843,7 @@ async function confirmDeleteStatement() {
         )
         deleteDialog.value = false
         statementToDelete.value = null
+        fetchStorageUsage()
         if (deleteCreateIgnoreRule.value) {
             fetchStatementIgnoreRules()
         }
@@ -872,6 +874,7 @@ async function confirmBulkDelete() {
         selectedStatementIds.value = []
         bulkDeleteDialog.value = false
         notification.success(`Deleted ${res?.deleted_count ?? idsToDelete.length} statement(s)`)
+        fetchStorageUsage()
         if (bulkCreateIgnoreRules.value) {
             fetchStatementIgnoreRules()
         }
@@ -2162,7 +2165,7 @@ function isCasWithdrawal(txn: StatementTransaction): boolean {
                                         <p class="text-xs text-amber-900/90 dark:text-amber-200/90 leading-relaxed">
                                             This statement's original PDF file was automatically removed on
                                             <strong>{{ format(new Date(selectedStatement.pdf_purged_at), 'dd MMM yyyy') }}</strong>
-                                            after the 40-day retention window to keep your 100 MB storage quota free.
+                                            after the 40-day retention window to keep your 200 MB storage quota free.
                                         </p>
                                         <p class="text-xs text-wf-text-secondary leading-relaxed">
                                             All extracted statement records and ledger transactions remain completely intact.

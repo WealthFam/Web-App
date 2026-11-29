@@ -40,7 +40,7 @@ const emit = defineEmits<{
 
 const imageFailed = ref(false)
 const hasThumbnail = computed(() => {
-  if (props.item.is_folder || imageFailed.value) return false
+  if (props.item.is_folder || props.item.file_missing || imageFailed.value) return false
   if (props.item.thumbnail_path) return true
   const filename = (props.item.filename || '').toLowerCase()
   const mt = (props.item.mime_type || '').toLowerCase()
@@ -57,6 +57,10 @@ watch(() => [props.item.id, hasThumbnail.value] as const, async ([id, canThumb]:
   if (!canThumb) return
   try {
     const res = await financeApi.getDocumentThumbnailBlob(id as string)
+    if (res.status === 204 || !res.data || res.data.size === 0) {
+      imageFailed.value = true
+      return
+    }
     thumbnailUrl.value = URL.createObjectURL(res.data)
   } catch {
     imageFailed.value = true
@@ -259,12 +263,20 @@ function formatDate(dateStr: string) {
           {{ formatDate(item.updated_at || item.created_at) }}
         </span>
 
-        <span
-          v-if="!item.is_folder"
-          class="px-1.5 py-0.2 rounded-wf-xs bg-wf-surface-variant font-bold text-wf-text-secondary text-[9px] border border-wf-border-subtle font-mono"
-        >
-          v{{ item.current_version || 1 }}
-        </span>
+        <div v-if="!item.is_folder" class="flex items-center gap-1">
+          <span
+            v-if="item.file_missing"
+            class="px-1.5 py-0.2 rounded-wf-xs bg-amber-500/10 text-amber-600 dark:text-amber-400 font-bold text-[9px] border border-amber-500/20"
+            title="Metadata exists in DB, but the physical file is not on disk"
+          >
+            Not on disk
+          </span>
+          <span
+            class="px-1.5 py-0.2 rounded-wf-xs bg-wf-surface-variant font-bold text-wf-text-secondary text-[9px] border border-wf-border-subtle font-mono"
+          >
+            v{{ item.current_version || 1 }}
+          </span>
+        </div>
         <span
           v-else
           class="px-1.5 py-0.2 rounded-wf-xs bg-wf-primary-light text-wf-primary font-bold text-[9px] border border-indigo-200 dark:border-indigo-900/50 uppercase"

@@ -1,13 +1,30 @@
 <script setup lang="ts">
-import { ref, onMounted } from 'vue'
+import { ref, onMounted, watch } from 'vue'
+import { useRoute } from 'vue-router'
 import { Tag, Sparkles } from 'lucide-vue-next'
 import MainLayout from '@/layouts/MainLayout.vue'
 import CategoriesTab from '@/views/categories/CategoriesTab.vue'
 import RulesTab from '@/views/categories/RulesTab.vue'
 import { useCategoriesStore } from '@/stores/finance/categories'
 
+const route = useRoute()
 const activeTab = ref<'categories' | 'rules'>('categories')
 const categoriesStore = useCategoriesStore()
+
+const RULE_QUERY_TABS = new Set(['rules', 'triage', 'suggestions', 'hygiene', 'aliases'])
+
+watch(
+    () => route.query.tab,
+    (tab) => {
+        const t = String(tab || '').toLowerCase()
+        if (RULE_QUERY_TABS.has(t)) {
+            activeTab.value = 'rules'
+        } else if (t === 'categories') {
+            activeTab.value = 'categories'
+        }
+    },
+    { immediate: true }
+)
 
 onMounted(() => {
     categoriesStore.fetchCategories()
