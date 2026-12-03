@@ -1,14 +1,16 @@
 <script setup lang="ts">
-import { ref, onMounted, watch } from 'vue'
+import { ref, computed, onMounted, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import MainLayout from '@/layouts/MainLayout.vue'
+import { useAuthStore } from '@/stores/auth'
 import {
   Settings as SettingsIcon,
   Users,
   Mail,
   Smartphone,
   Activity,
-  HardDrive
+  HardDrive,
+  RotateCcw
 } from 'lucide-vue-next'
 
 // Child Components
@@ -17,27 +19,43 @@ import IngestionsSettings from './settings/IngestionsSettings.vue'
 import EmailSettings from './settings/EmailSettings.vue'
 import DevicesSettings from './settings/DevicesSettings.vue'
 import BackupSettings from './settings/BackupSettings.vue'
+import DeletedAccountsSettings from './settings/DeletedAccountsSettings.vue'
 
 const route = useRoute()
 const router = useRouter()
-const activeTab = ref<'tenants' | 'ingestions' | 'emails' | 'devices' | 'backup'>('tenants')
+const auth = useAuthStore()
+const isChild = computed(() => String(auth.user?.role || '').toUpperCase().includes('CHILD'))
+const activeTab = ref<'tenants' | 'ingestions' | 'emails' | 'devices' | 'backup' | 'recovery'>('tenants')
 
-const tabs = [
+const allTabs = [
   { id: 'tenants', label: 'Family Circle', icon: Users },
   { id: 'ingestions', label: 'Ingestions', icon: Activity },
   { id: 'emails', label: 'Email Sync', icon: Mail },
   { id: 'devices', label: 'Devices', icon: Smartphone },
-  { id: 'backup', label: 'Backup & Restore', icon: HardDrive }
+  { id: 'backup', label: 'Backup & Restore', icon: HardDrive },
+  { id: 'recovery', label: 'Recovery', icon: RotateCcw }
 ]
 
-const validTabs = ['tenants', 'ingestions', 'emails', 'devices', 'backup']
+const tabs = computed(() =>
+  isChild.value ? allTabs.filter(t => t.id !== 'recovery') : allTabs
+)
 
-function normalizeTabParam(rawTab: unknown): 'tenants' | 'ingestions' | 'emails' | 'devices' | 'backup' | null {
+const validTabs = ['tenants', 'ingestions', 'emails', 'devices', 'backup', 'recovery']
+
+function normalizeTabParam(rawTab: unknown): 'tenants' | 'ingestions' | 'emails' | 'devices' | 'backup' | 'recovery' | null {
   if (typeof rawTab !== 'string') return null
   if (rawTab === 'parser' || rawTab === 'sms') return 'ingestions'
+  if (rawTab === 'deleted' || rawTab === 'trash') return isChild.value ? 'tenants' : 'recovery'
+  if (rawTab === 'recovery' && isChild.value) return 'tenants'
   if (validTabs.includes(rawTab)) return rawTab as any
   return null
 }
+
+watch(isChild, (child) => {
+  if (child && activeTab.value === 'recovery') {
+    activeTab.value = 'tenants'
+  }
+})
 
 function selectTab(tabId: any) {
   activeTab.value = tabId
@@ -106,6 +124,7 @@ watch(() => route.query.tab, (newTab) => {
           <EmailSettings v-else-if="activeTab === 'emails'" />
           <DevicesSettings v-else-if="activeTab === 'devices'" />
           <BackupSettings v-else-if="activeTab === 'backup'" />
+          <DeletedAccountsSettings v-else-if="activeTab === 'recovery' && !isChild" />
         </div>
       </transition>
     </div>

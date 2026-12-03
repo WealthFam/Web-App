@@ -334,13 +334,13 @@
                 v-model="showAccountDeleteConfirm"
                 max-width="sm"
                 title="Delete Account?"
-                description="Irreversible Action"
+                description="Can Be Restored Later"
             >
                 <div class="space-y-4 py-1">
                     <div class="p-3.5 rounded-wf-md bg-rose-500/10 border border-rose-500/20 flex items-start gap-3">
                         <Trash2 :size="20" class="text-rose-600 dark:text-rose-400 shrink-0 mt-0.5" />
                         <div class="text-xs text-wf-text-primary">
-                            You are about to permanently delete <strong class="text-rose-600 dark:text-rose-400">{{ accountToDelete?.name }}</strong>.
+                            You are about to move <strong class="text-rose-600 dark:text-rose-400">{{ accountToDelete?.name }}</strong> to Deleted Accounts.
                         </div>
                     </div>
 
@@ -350,7 +350,7 @@
                     </div>
 
                     <div class="text-[11px] text-wf-text-muted italic bg-wf-surface-variant/20 p-2.5 rounded-wf-sm border border-wf-border-subtle">
-                        Warning: This will also remove the account from family wealth calculations and linked budget cycles.
+                        This will remove the account from active wealth calculations. You can restore it and its transactions anytime from Settings → Recovery.
                     </div>
                 </div>
 
@@ -488,6 +488,7 @@ async function fetchData() {
 function getAccountTypeLabel(type: string) {
     const labels: any = { 
         BANK: 'Bank Account', 
+        CREDIT_CARD: 'Credit Card',
         WALLET: 'Wallet', 
         CASH: 'Cash', 
         INVESTMENT: 'Investment', 

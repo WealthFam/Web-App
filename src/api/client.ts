@@ -125,6 +125,8 @@ export interface TransactionUpdate {
 
 export const financeApi = {
     getAccounts: (userId?: string, includeUnverified?: boolean) => apiClient.get('/finance/accounts', { params: { user_id: userId, include_unverified: includeUnverified } }),
+    getDeletedAccounts: (userId?: string) => apiClient.get('/finance/accounts/deleted', { params: { user_id: userId } }),
+    restoreAccount: (id: string) => apiClient.post(`/finance/accounts/${id}/restore`),
     globalSearch: (q: string, userId?: string) => apiClient.get('/finance/search', { params: { q, user_id: userId } }),
     createAccount: (data: AccountCreate) => apiClient.post('/finance/accounts', data),
     updateAccount: (id: string, data: AccountUpdate) => apiClient.put(`/finance/accounts/${id}`, data),
