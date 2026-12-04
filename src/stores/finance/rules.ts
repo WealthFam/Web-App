@@ -2,6 +2,7 @@ import { defineStore } from 'pinia'
 import { ref, computed } from 'vue'
 import { financeApi } from '@/api/client'
 import { useNotificationStore } from '@/stores/notification'
+import { useAttentionStore } from '@/stores/attention'
 
 
 export interface Rule {
@@ -274,6 +275,33 @@ export const useRulesStore = defineStore('rules', () => {
         }
     }
 
+    async function syncTriageRules() {
+        triageScanLoading.value = true
+        try {
+            const syncRes = await financeApi.syncTriageRules()
+            const scanRes = await financeApi.scanAllTriage()
+            triageScanResults.value = scanRes.data
+            await Promise.all([
+                fetchRuleStats(),
+                useAttentionStore().fetchSummary(),
+            ])
+            const matched = syncRes.data?.distinct_matched_pending ?? scanRes.data?.total_matches ?? 0
+            const rulesCount = syncRes.data?.rules_with_matches ?? scanRes.data?.rules_with_matches?.length ?? 0
+            if (matched > 0) {
+                notify.success(`Synced: ${matched} Review Hub item${matched === 1 ? '' : 's'} matched across ${rulesCount} rule${rulesCount === 1 ? '' : 's'}`)
+            } else {
+                notify.success('Rule sync complete — no pending Review Hub matches found')
+            }
+            return syncRes.data
+        } catch (e: any) {
+            console.error("Failed to sync triage rules", e)
+            notify.error("Failed to run rule sync")
+            return null
+        } finally {
+            triageScanLoading.value = false
+        }
+    }
+
     async function scanAllTriage() {
         triageScanLoading.value = true
         try {
@@ -366,6 +394,7 @@ export const useRulesStore = defineStore('rules', () => {
         triageScanLoading,
         triageApplyLoading,
         fetchRuleStats,
+        syncTriageRules,
         scanAllTriage,
         scanTriageForRule,
         applyRuleToTriage,

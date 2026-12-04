@@ -4,11 +4,13 @@ import {
     Check, ChevronLeft, ChevronRight, Search, Zap
 } from 'lucide-vue-next'
 import { useRulesStore, type TriageScanResult } from '@/stores/finance/rules'
+import { useAttentionStore } from '@/stores/attention'
 import WfCard from '@/components/ui/WfCard.vue'
 import WfButton from '@/components/ui/WfButton.vue'
 import WfModal from '@/components/ui/WfModal.vue'
 
 const rulesStore = useRulesStore()
+const attentionStore = useAttentionStore()
 
 const selectedRuleIds = ref<string[]>([])
 const expandedRuleIds = ref<string[]>([])
@@ -72,7 +74,7 @@ function toggleExpandRule(id: string) {
 
 async function runScan() {
     selectedRuleIds.value = []
-    await rulesStore.scanAllTriage()
+    await rulesStore.syncTriageRules()
 }
 
 function openSingleConfirmation(result: TriageScanResult) {
@@ -105,9 +107,12 @@ async function executeTriageApply() {
     showConfirmDialog.value = false
     selectedRuleIds.value = []
 
-    // Refresh scan results and stats
-    await rulesStore.scanAllTriage()
-    await rulesStore.fetchRuleStats()
+    // Refresh scan results, stats, and attention hub
+    await Promise.all([
+        rulesStore.scanAllTriage(),
+        rulesStore.fetchRuleStats(),
+        attentionStore.fetchSummary()
+    ])
 }
 
 defineExpose({

@@ -1,8 +1,9 @@
 <script setup lang="ts">
 import { ref, onMounted, watch } from 'vue'
 import { useRoute } from 'vue-router'
-import { FileText, Inbox, Sparkles, ShieldAlert, Tag } from 'lucide-vue-next'
+import { FileText, Inbox, RefreshCw, Sparkles, ShieldAlert, Tag } from 'lucide-vue-next'
 import WfCard from '@/components/ui/WfCard.vue'
+import WfButton from '@/components/ui/WfButton.vue'
 import { useCategoriesStore } from '@/stores/finance/categories'
 import { useRulesStore, type Rule, type RuleSuggestion } from '@/stores/finance/rules'
 
@@ -226,6 +227,20 @@ defineExpose({
                 <Tag class="w-4 h-4" />
                 <span>Merchant Aliases</span>
             </button>
+
+            <div class="ml-auto pl-2 shrink-0">
+                <WfButton
+                    variant="outline"
+                    size="sm"
+                    :loading="rulesStore.triageScanLoading"
+                    @click="rulesStore.syncTriageRules()"
+                    class="h-8 px-3 text-xs font-semibold"
+                    title="Manually match all active rules against Review Hub items now"
+                >
+                    <RefreshCw class="w-3.5 h-3.5" :class="{ 'animate-spin': rulesStore.triageScanLoading }" />
+                    <span>Run Rule Sync</span>
+                </WfButton>
+            </div>
         </WfCard>
 
         <!-- 3. Tab Content Panels -->

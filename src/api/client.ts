@@ -162,6 +162,7 @@ export const financeApi = {
     exportRules: () => apiClient.get<any[]>('/finance/rules/export'),
 
     // Triage Detection
+    syncTriageRules: () => apiClient.post('/triage-rules/sync'),
     scanTriageForRule: (id: string) => apiClient.post(`/finance/rules/${id}/scan-triage`),
     applyRuleToTriage: (id: string) => apiClient.post(`/finance/rules/${id}/apply-triage`),
     scanAllTriage: () => apiClient.post('/finance/rules/scan-all-triage'),
