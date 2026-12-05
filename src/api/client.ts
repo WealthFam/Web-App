@@ -428,6 +428,7 @@ export const financeApi = {
     getLoanInsights: (id: string) => apiClient.post(`/finance/loans/${id}/insights`, {}),
     getPortfolioInsights: (userId?: string) => apiClient.post('/finance/loans/portfolio/insights', {}, { params: { user_id: userId } }),
     createLoan: (data: any) => apiClient.post('/finance/loans', data),
+    updateLoan: (id: string, data: any) => apiClient.put(`/finance/loans/${id}`, data),
     recordLoanRepayment: (loanId: string, data: any) => apiClient.post(`/finance/loans/${loanId}/repayment`, data),
     simulateLoanPrepayment: (loanId: string, data: { extra_monthly_payment: number, one_time_prepayment: number }) => 
         apiClient.post(`/finance/loans/${loanId}/simulate`, data),

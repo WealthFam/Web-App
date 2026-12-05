@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { Check, Plus } from 'lucide-vue-next'
+import { Check, Plus, Pencil } from 'lucide-vue-next'
 import WfModal from '@/components/ui/WfModal.vue'
 import WfButton from '@/components/ui/WfButton.vue'
 import WfSelect from '@/components/ui/WfSelect.vue'
@@ -7,8 +7,11 @@ import { useCurrency } from '@/composables/useCurrency'
 
 const props = defineProps<{
   modelValue: boolean
+  isEditing?: boolean
   form: {
     name: string
+    lender_name?: string
+    loan_account_number?: string
     principal_amount: number
     interest_rate: number
     tenure_months: number
@@ -71,14 +74,15 @@ function handleClose() {
     <template #header>
       <div class="flex items-center gap-2.5">
         <div class="w-9 h-9 rounded-wf-md bg-wf-primary-light text-wf-primary flex items-center justify-center border border-indigo-200 dark:border-indigo-900/50 shadow-2xs">
-          <Plus class="w-4 h-4" />
+          <Pencil v-if="isEditing" class="w-4 h-4" />
+          <Plus v-else class="w-4 h-4" />
         </div>
         <div>
           <h3 class="text-sm font-bold text-wf-text-primary leading-none">
-            Add New Loan / Liability
+            {{ isEditing ? 'Edit Loan Details' : 'Add New Loan / Liability' }}
           </h3>
           <p class="text-[11px] text-wf-text-muted mt-0.5 leading-none">
-            Track principal repayment schedules, EMI dates, and interest costs
+            {{ isEditing ? 'Update lender, loan account number (LAN), rate, or EMI details' : 'Track principal repayment schedules, EMI dates, and interest costs' }}
           </p>
         </div>
       </div>
@@ -98,6 +102,36 @@ function handleClose() {
           class="w-full h-10 px-3 bg-wf-surface text-xs font-semibold text-wf-text-primary border border-wf-border rounded-wf-md focus:border-wf-primary focus:outline-none shadow-2xs placeholder:text-wf-text-muted/60"
           required
         />
+      </div>
+
+      <!-- Lender Name & Loan Account Number (LAN) -->
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+        <div class="space-y-1">
+          <label class="text-[11px] font-bold text-wf-text-secondary uppercase tracking-wider">
+            Lender / Bank Name
+          </label>
+          <input
+            v-model="form.lender_name"
+            type="text"
+            placeholder="e.g. HDFC Bank, SBI"
+            class="w-full h-10 px-3 bg-wf-surface text-xs font-semibold text-wf-text-primary border border-wf-border rounded-wf-md focus:border-wf-primary focus:outline-none shadow-2xs placeholder:text-wf-text-muted/60"
+          />
+        </div>
+
+        <div class="space-y-1">
+          <label class="text-[11px] font-bold text-wf-text-secondary uppercase tracking-wider">
+            Loan Account No. (LAN)
+          </label>
+          <input
+            v-model="form.loan_account_number"
+            type="text"
+            placeholder="e.g. 6428910452 (encrypted)"
+            class="w-full h-10 px-3 bg-wf-surface text-xs font-mono font-semibold text-wf-text-primary border border-wf-border rounded-wf-md focus:border-wf-primary focus:outline-none shadow-2xs placeholder:text-wf-text-muted/60"
+          />
+          <p class="text-[10px] text-wf-text-muted">
+            Last 4 digits sync to account mask for SMS &amp; email matching.
+          </p>
+        </div>
       </div>
 
       <!-- Loan Type Select -->
@@ -127,8 +161,9 @@ function handleClose() {
               min="1"
               step="1000"
               placeholder="500,000"
+              :disabled="isEditing"
               @input="calculateEmi"
-              class="w-full bg-transparent text-sm font-bold text-wf-text-primary focus:outline-none font-mono"
+              class="w-full bg-transparent text-sm font-bold text-wf-text-primary focus:outline-none font-mono disabled:opacity-60 disabled:cursor-not-allowed"
               required
             />
           </div>
@@ -234,7 +269,7 @@ function handleClose() {
       </WfButton>
       <WfButton variant="primary" :loading="saving" @click="emit('submit')">
         <Check class="w-3.5 h-3.5 mr-1" />
-        <span>Create Loan</span>
+        <span>{{ isEditing ? 'Save Changes' : 'Create Loan' }}</span>
       </WfButton>
     </template>
   </WfModal>

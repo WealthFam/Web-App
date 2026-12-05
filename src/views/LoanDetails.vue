@@ -12,6 +12,7 @@ import { renderSafeMarkdown } from '@/utils/sanitize'
 import WfCard from '@/components/ui/WfCard.vue'
 import WfButton from '@/components/ui/WfButton.vue'
 import LoanRepaymentModal from '@/components/loans/LoanRepaymentModal.vue'
+import AddLoanModal from '@/components/loans/AddLoanModal.vue'
 import {
   ChevronLeft,
   TrendingUp,
@@ -21,7 +22,8 @@ import {
   CalendarClock,
   Target,
   Sparkles,
-  CheckCircle2
+  CheckCircle2,
+  Pencil
 } from 'lucide-vue-next'
 
 ChartJS.register(ArcElement, Tooltip, Legend, CategoryScale, LinearScale, BarElement, LineElement, PointElement, Filler)
@@ -47,6 +49,70 @@ const customSimForm = reactive({
 })
 
 const showRepaymentModal = ref(false)
+const showEditModal = ref(false)
+const savingEdit = ref(false)
+const editForm = reactive({
+  name: '',
+  lender_name: '',
+  loan_account_number: '',
+  principal_amount: 0,
+  interest_rate: 0,
+  tenure_months: 12,
+  start_date: todayLocalString(),
+  emi_date: 5,
+  emi_amount: 0,
+  loan_type: 'HOME_LOAN'
+})
+
+const maskedLan = computed(() => {
+  const raw = String(loan.value?.loan_account_number || '').replace(/[^a-zA-Z0-9]/g, '')
+  if (!raw) return ''
+  return raw.length >= 4 ? `••${raw.slice(-4)}` : raw
+})
+
+const openEditModal = () => {
+  if (!loan.value) return
+  editForm.name = loan.value.name || ''
+  editForm.lender_name = loan.value.lender_name || ''
+  editForm.loan_account_number = loan.value.loan_account_number || ''
+  editForm.principal_amount = Number(loan.value.principal_amount || 0)
+  editForm.interest_rate = Number(loan.value.interest_rate || 0)
+  editForm.tenure_months = Number(loan.value.tenure_months || 12)
+  editForm.start_date = loan.value.start_date ? String(loan.value.start_date).split('T')[0] : todayLocalString()
+  editForm.emi_date = Number(loan.value.emi_date || 5)
+  editForm.emi_amount = Number(loan.value.emi_amount || 0)
+  editForm.loan_type = loan.value.loan_type || 'OTHER'
+  showEditModal.value = true
+}
+
+const submitEditLoan = async () => {
+  if (!editForm.name.trim()) {
+    notificationStore.error('Please enter a loan name')
+    return
+  }
+  savingEdit.value = true
+  try {
+    await api.updateLoan(route.params.id as string, {
+      name: editForm.name.trim(),
+      lender_name: editForm.lender_name.trim(),
+      loan_account_number: editForm.loan_account_number.trim(),
+      interest_rate: editForm.interest_rate,
+      tenure_months: editForm.tenure_months,
+      start_date: editForm.start_date,
+      emi_date: editForm.emi_date,
+      emi_amount: editForm.emi_amount,
+      loan_type: editForm.loan_type
+    })
+    notificationStore.success('Loan updated successfully')
+    showEditModal.value = false
+    fetchLoanDetails()
+  } catch (e) {
+    console.error('Failed to update loan', e)
+    notificationStore.error('Failed to update loan')
+  } finally {
+    savingEdit.value = false
+  }
+}
 const repaymentForm = ref({
   amount: 0,
   date: todayLocalString(),
@@ -436,7 +502,16 @@ onMounted(() => {
                   {{ loan.loan_type?.replace(/_/g, ' ') || 'LOAN' }}
                 </span>
               </div>
-              <div class="flex items-center gap-3 text-xs text-wf-text-muted mt-1 font-semibold">
+              <div class="flex flex-wrap items-center gap-3 text-xs text-wf-text-muted mt-1 font-semibold">
+                <div v-if="loan.lender_name" class="flex items-center gap-1">
+                  <Landmark class="w-3.5 h-3.5" />
+                  <span>{{ loan.lender_name }}</span>
+                </div>
+                <span v-if="loan.lender_name">•</span>
+                <div v-if="maskedLan" class="flex items-center gap-1 font-mono text-wf-text-secondary">
+                  <span>LAN {{ maskedLan }}</span>
+                </div>
+                <span v-if="maskedLan">•</span>
                 <div class="flex items-center gap-1">
                   <Calendar class="w-3.5 h-3.5" />
                   <span>{{ loan.tenure_months }} Months</span>
@@ -450,13 +525,19 @@ onMounted(() => {
             </div>
           </div>
 
-          <!-- Outstanding Callout Card -->
-          <div class="p-4 bg-wf-primary-light/40 dark:bg-indigo-950/30 rounded-wf-lg border border-indigo-200 dark:border-indigo-900/50 self-start md:self-auto min-w-[220px]">
-            <span class="text-[10px] font-bold text-wf-primary uppercase tracking-wider block">
-              Current Outstanding
-            </span>
-            <div class="text-2xl font-bold text-wf-primary font-mono mt-0.5">
-              {{ formatAmount(loan.outstanding_balance) }}
+          <div class="flex items-center gap-3 self-start md:self-auto">
+            <WfButton variant="outline" size="sm" @click="openEditModal">
+              <Pencil class="w-3.5 h-3.5 mr-1.5" />
+              <span>Edit Loan</span>
+            </WfButton>
+            <!-- Outstanding Callout Card -->
+            <div class="p-4 bg-wf-primary-light/40 dark:bg-indigo-950/30 rounded-wf-lg border border-indigo-200 dark:border-indigo-900/50 min-w-[200px]">
+              <span class="text-[10px] font-bold text-wf-primary uppercase tracking-wider block">
+                Current Outstanding
+              </span>
+              <div class="text-2xl font-bold text-wf-primary font-mono mt-0.5">
+                {{ formatAmount(loan.outstanding_balance) }}
+              </div>
             </div>
           </div>
         </div>
@@ -820,6 +901,15 @@ onMounted(() => {
         :interest-rate="Number(loan?.interest_rate || 0)"
         :saving="isSubmitting"
         @submit="submitRepayment"
+      />
+
+      <!-- EDIT LOAN MODAL -->
+      <AddLoanModal
+        v-model="showEditModal"
+        :is-editing="true"
+        :form="editForm"
+        :saving="savingEdit"
+        @submit="submitEditLoan"
       />
     </div>
   </MainLayout>

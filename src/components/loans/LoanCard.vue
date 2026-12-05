@@ -31,6 +31,12 @@ const loanTypeLabel = computed(() => {
   return (props.loan.loan_type?.replace(/_/g, ' ') || 'LOAN').toUpperCase()
 })
 
+const maskedLan = computed(() => {
+  const raw = String(props.loan.loan_account_number || '').replace(/[^a-zA-Z0-9]/g, '')
+  if (!raw) return ''
+  return raw.length >= 4 ? `••${raw.slice(-4)}` : raw
+})
+
 const progressPercentage = computed(() => {
   return Math.max(0, Math.min(100, Math.round(props.loan.progress_percentage || 0)))
 })
@@ -67,6 +73,7 @@ const nextDueDateFormatted = computed(() => {
             </h3>
             <span class="text-[10px] font-bold text-wf-text-muted tracking-wider">
               {{ loanTypeLabel }}
+              <template v-if="maskedLan"> · <span class="font-mono">{{ maskedLan }}</span></template>
             </span>
           </div>
         </div>
