@@ -71,8 +71,9 @@ const nextDueDateFormatted = computed(() => {
             <h3 class="text-sm font-bold text-wf-text-primary truncate" :title="loan.name">
               {{ loan.name }}
             </h3>
-            <span class="text-[10px] font-bold text-wf-text-muted tracking-wider">
+            <span class="text-[10px] font-bold text-wf-text-muted tracking-wider block truncate">
               {{ loanTypeLabel }}
+              <template v-if="loan.lender_name"> · {{ loan.lender_name }}</template>
               <template v-if="maskedLan"> · <span class="font-mono">{{ maskedLan }}</span></template>
             </span>
           </div>

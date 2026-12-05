@@ -465,8 +465,8 @@ onMounted(() => {
 <template>
   <MainLayout>
     <div class="space-y-5 pb-8">
-      <!-- Back Link -->
-      <div>
+      <!-- Top Action Bar -->
+      <div class="flex items-center justify-between gap-3">
         <button
           type="button"
           @click="router.back()"
@@ -475,6 +475,11 @@ onMounted(() => {
           <ChevronLeft class="w-4 h-4" />
           <span>Back to Loans</span>
         </button>
+
+        <WfButton v-if="!loading && loan" variant="outline" size="sm" @click="openEditModal">
+          <Pencil class="w-3.5 h-3.5 mr-1.5" />
+          <span>Edit Loan</span>
+        </WfButton>
       </div>
 
       <!-- Loading State -->
@@ -525,19 +530,13 @@ onMounted(() => {
             </div>
           </div>
 
-          <div class="flex items-center gap-3 self-start md:self-auto">
-            <WfButton variant="outline" size="sm" @click="openEditModal">
-              <Pencil class="w-3.5 h-3.5 mr-1.5" />
-              <span>Edit Loan</span>
-            </WfButton>
-            <!-- Outstanding Callout Card -->
-            <div class="p-4 bg-wf-primary-light/40 dark:bg-indigo-950/30 rounded-wf-lg border border-indigo-200 dark:border-indigo-900/50 min-w-[200px]">
-              <span class="text-[10px] font-bold text-wf-primary uppercase tracking-wider block">
-                Current Outstanding
-              </span>
-              <div class="text-2xl font-bold text-wf-primary font-mono mt-0.5">
-                {{ formatAmount(loan.outstanding_balance) }}
-              </div>
+          <!-- Outstanding Callout Card -->
+          <div class="p-4 bg-wf-primary-light/40 dark:bg-indigo-950/30 rounded-wf-lg border border-indigo-200 dark:border-indigo-900/50 self-start md:self-auto min-w-[220px]">
+            <span class="text-[10px] font-bold text-wf-primary uppercase tracking-wider block">
+              Current Outstanding
+            </span>
+            <div class="text-2xl font-bold text-wf-primary font-mono mt-0.5">
+              {{ formatAmount(loan.outstanding_balance) }}
             </div>
           </div>
         </div>
