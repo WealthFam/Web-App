@@ -163,9 +163,25 @@
                                 >
                                     {{ rec.type === 'CREDIT' ? '+' : '' }}{{ formatAmount(Math.abs(rec.amount)) }}
                                 </div>
-                                <span v-if="rec.exclude_from_reports" class="px-1.5 py-0.2 rounded text-[8px] font-bold bg-rose-50 text-rose-600 dark:bg-rose-950/30 uppercase tracking-wider">
-                                    Hidden
-                                </span>
+                                <div class="flex items-center justify-end gap-1 mt-0.5">
+                                    <span
+                                        v-if="rec.auto_create"
+                                        class="px-1.5 py-0.2 rounded text-[8px] font-bold bg-amber-50 text-amber-700 dark:bg-amber-950/30 dark:text-amber-400 uppercase tracking-wider"
+                                        title="Automatically creates a ledger transaction on the due date"
+                                    >
+                                        Auto-post
+                                    </span>
+                                    <span
+                                        v-else
+                                        class="px-1.5 py-0.2 rounded text-[8px] font-bold bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300 uppercase tracking-wider"
+                                        title="Tracks upcoming due dates and forecasts without auto-creating ledger entries"
+                                    >
+                                        Track-only
+                                    </span>
+                                    <span v-if="rec.exclude_from_reports" class="px-1.5 py-0.2 rounded text-[8px] font-bold bg-rose-50 text-rose-600 dark:bg-rose-950/30 uppercase tracking-wider">
+                                        Hidden
+                                    </span>
+                                </div>
                             </div>
                         </div>
 
@@ -413,6 +429,25 @@
                     />
                 </div>
 
+                <!-- Auto-create Ledger Transaction Toggle -->
+                <div class="flex items-center justify-between p-3 rounded-wf-md bg-wf-surface-variant/40 border border-wf-border-subtle">
+                    <div class="flex items-center gap-2.5 pr-3">
+                        <Zap :size="18" class="text-amber-500 shrink-0" />
+                        <div>
+                            <span class="text-xs font-bold text-wf-text-primary block">Auto-create Ledger Transaction</span>
+                            <span class="text-[11px] text-wf-text-muted">Post automatically on due date. Leave off for SMS/Email-synced accounts to avoid duplicates.</span>
+                        </div>
+                    </div>
+                    <label class="relative inline-flex items-center cursor-pointer shrink-0">
+                        <input
+                            type="checkbox"
+                            v-model="newRecurrence.auto_create"
+                            class="sr-only peer"
+                        />
+                        <div class="w-9 h-5 bg-slate-300 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-wf-primary"></div>
+                    </label>
+                </div>
+
                 <!-- Private Expense Toggle -->
                 <div class="flex items-center justify-between p-3 rounded-wf-md bg-wf-surface-variant/40 border border-wf-border-subtle">
                     <div class="flex items-center gap-2.5">
@@ -451,7 +486,7 @@ import { ref, onMounted } from 'vue'
 import {
     Plus, X, CalendarClock, Trash2,
     Sparkles, RefreshCw, Calendar, Edit2, ShieldCheck,
-    Check, History, Info, Pencil
+    Check, History, Info, Pencil, Zap
 } from 'lucide-vue-next'
 import { useFinanceStore } from '@/stores/finance'
 import { useAuthStore } from '@/stores/auth'
@@ -557,6 +592,7 @@ async function approveSuggestion(suggestion: any) {
         start_date: startDate,
         next_run_date: startDate,
         type: 'DEBIT',
+        auto_create: false,
         exclude_from_reports: false
     }
     showAddModal.value = true
@@ -572,6 +608,7 @@ const newRecurrence = ref({
     start_date: todayLocalString(),
     next_run_date: todayLocalString(),
     type: 'DEBIT',
+    auto_create: false,
     exclude_from_reports: false
 })
 
@@ -593,6 +630,7 @@ async function editRecurrence(rec: any) {
         start_date: startStr,
         next_run_date: nextStr,
         type: rec.type ? String(rec.type).toUpperCase() : (rec.amount < 0 ? 'DEBIT' : 'CREDIT'),
+        auto_create: Boolean(rec.auto_create),
         exclude_from_reports: rec.exclude_from_reports
     }
     showAddModal.value = true
@@ -637,6 +675,7 @@ function resetForm() {
         start_date: today,
         next_run_date: today,
         type: 'DEBIT',
+        auto_create: false,
         exclude_from_reports: false
     }
 }
