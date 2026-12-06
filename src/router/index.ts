@@ -89,6 +89,12 @@ const router = createRouter({
       meta: { requiresAuth: true }
     },
     {
+      path: '/oauth/consent',
+      name: 'oauth-consent',
+      component: () => import('@/views/OAuthConsent.vue'),
+      meta: { requiresAuth: true, adultOnly: true }
+    },
+    {
       path: '/mutual-funds',
       name: 'mutual-funds',
       component: () => import('@/views/MutualFunds.vue'),
